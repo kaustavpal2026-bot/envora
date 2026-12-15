@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="700" viewBox="0 0 1000 700">
+  <defs><path id="contour" d="M-30 260C-159 188-93 70-16 27S96 34 145 7s62-102 147-128 174 29 183 105-51 125-24 200 72 139 11 223-171 43-238 56-132 96-196 34-16-169-58-237Z"/></defs>
+  <g fill="none" stroke="#428769" stroke-opacity=".68" stroke-width=".85">
+    <g transform="translate(710 40)"><use href="#contour" transform="scale(.34)"/><use href="#contour" transform="scale(.43)"/><use href="#contour" transform="scale(.52)"/><use href="#contour" transform="scale(.61)"/><use href="#contour" transform="scale(.7)"/><use href="#contour" transform="scale(.79)"/><use href="#contour" transform="scale(.88)"/><use href="#contour" transform="scale(.97)"/><use href="#contour" transform="scale(1.06)"/><use href="#contour" transform="scale(1.15)"/><use href="#contour" transform="scale(1.24)"/></g>
+    <g transform="translate(42 145) rotate(27)"><use href="#contour" transform="scale(.2)"/><use href="#contour" transform="scale(.29)"/><use href="#contour" transform="scale(.38)"/><use href="#contour" transform="scale(.47)"/><use href="#contour" transform="scale(.56)"/><use href="#contour" transform="scale(.65)"/><use href="#contour" transform="scale(.74)"/><use href="#contour" transform="scale(.83)"/><use href="#contour" transform="scale(.92)"/></g>
+  </g>
+</svg>
