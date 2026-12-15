@@ -8,7 +8,6 @@ export const metadata: Metadata = {
   title: { default: "Envora — Beyond the address.", template: "%s | Envora" },
   description: "Explore environmental quality, nearby amenities, and historical and modeled hazard indicators for a location.",
   applicationName: "Envora",
-  icons: { icon: "/envora.svg" },
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}><body>{children}</body></html>;
