@@ -1,28 +1,7 @@
 import { z } from "zod";
 import { coordinates, distance, type Coordinates, type Radius } from "../location";
-import { categories, walkScore, type Category } from "../scoring";
+import { amenityTags, classifyAmenity, summarizeAmenities, type Amenity } from "./amenities";
 import { jsonRequest, malformed, ProviderError } from "./request";
-
-const tags = {
-  shop: { supermarket: "grocery", grocery: "grocery", convenience: "grocery", greengrocer: "grocery" },
-  highway: { bus_stop: "transport" },
-  railway: { station: "transport", halt: "transport", tram_stop: "transport", subway_entrance: "transport", platform: "transport" },
-  public_transport: { platform: "transport", station: "transport" },
-  leisure: { park: "recreation", playground: "recreation", recreation_ground: "recreation" },
-  healthcare: { hospital: "health", clinic: "health", pharmacy: "health", doctor: "health" },
-  amenity: { restaurant: "dining", cafe: "dining", fast_food: "dining", hospital: "health", clinic: "health",
-    doctors: "health", pharmacy: "health", school: "education", college: "education", university: "education",
-    kindergarten: "education", bus_station: "transport", bank: "services", atm: "services", post_office: "services",
-    library: "services", police: "services", community_centre: "services" },
-} satisfies Record<string, Record<string, Category>>;
-const dictionaries: Record<string, Record<string, Category>> = tags;
-export function classifyAmenity(values: Record<string, string>) {
-  for (const [key, map] of Object.entries(dictionaries)) {
-    const category = Object.hasOwn(map, values[key]) ? map[values[key]] : undefined;
-    if (category) return { category, kind: values[key].replaceAll("_", " ") };
-  }
-  return null;
-}
 
 const element = z.object({
   type: z.enum(["node", "way", "relation"]), id: z.number().int().positive(),
@@ -32,32 +11,13 @@ const element = z.object({
 const response = z.object({ elements: z.array(element), remark: z.string().optional(),
   osm3s: z.object({ timestamp_osm_base: z.string().optional() }).optional() });
 
-export type Amenity = Coordinates & { id: string; name: string; category: Category; kind: string; distance: number };
-
-export function deduplicate(items: Amenity[]) {
-  const result: Amenity[] = [];
-  const ids = new Set<string>();
-  const named = new Map<string, Amenity[]>();
-  for (const item of items.toSorted((a, b) => a.distance - b.distance)) {
-    if (ids.has(item.id)) continue;
-    ids.add(item.id);
-    const name = item.name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-    const key = `${item.category}:${name}`;
-    const candidates = name ? named.get(key) ?? [] : [];
-    if (candidates.some(other => distance(item, other) <= 30)) continue;
-    if (name) named.set(key, [...candidates, item]);
-    result.push(item);
-  }
-  return result;
-}
-
 export function overpassQuery({ lat, lon }: Coordinates, radius: Radius) {
-  const filters = Object.entries(tags).map(([key, values]) =>
+  const filters = Object.entries(amenityTags).map(([key, values]) =>
     `nwr["${key}"~"^(${Object.keys(values).join("|")})$"](around:${radius},${lat},${lon});`);
   return `[out:json][timeout:12][maxsize:33554432];(${filters.join("")});out center;`;
 }
 
-export async function walkability(position: Coordinates, radius: Radius) {
+export async function overpassWalkability(position: Coordinates, radius: Radius) {
   const query = overpassQuery(position, radius);
   const fossgis = process.env.ENVORA_OVERPASS_INSTANCE === "fossgis";
   const url = fossgis ? "https://overpass-api.de/api/interpreter" : "https://overpass.private.coffee/api/interpreter";
@@ -94,10 +54,5 @@ export async function walkability(position: Coordinates, radius: Radius) {
     if (meters > radius) return [];
     return [{ ...point.data, ...classification, id: `${item.type}/${item.id}`, name: item.tags?.name?.trim() ?? "", distance: meters }];
   });
-  const amenities = deduplicate(raw);
-  const summary = categories.map(category => {
-    const items = amenities.filter(item => item.category === category);
-    return { category, count: items.length, nearest: items[0]?.distance ?? null };
-  });
-  return { amenities, summary, total: amenities.length, radius, score: walkScore(amenities), osmTime: data.osm3s?.timestamp_osm_base ?? null };
+  return summarizeAmenities(raw, radius, "overpass", data.osm3s?.timestamp_osm_base ?? null);
 }

@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { airQuality } from "../../lib/api/air-quality";
 import { earthquakes } from "../../lib/api/earthquake";
 import { photon } from "../../lib/api/photon";
+import { photonWalkability, walkability } from "../../lib/api/walkability";
 import { geocode } from "../../lib/api/geocoding";
 import { flood } from "../../lib/api/flood";
-import { overpassQuery, walkability } from "../../lib/api/overpass";
+import { overpassQuery, overpassWalkability } from "../../lib/api/overpass";
 import { jsonRequest, ProviderError } from "../../lib/api/request";
 import { cached } from "../../lib/api/service";
 import { distance, vellore } from "../../lib/location";
@@ -123,32 +124,32 @@ describe("Overpass", () => {
       { type: "relation", id: 5, center: { lat: 13.5, lon: point.lon }, tags: { leisure: "park" } },
     ] };
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => respond(data)));
-    const wide = await walkability(point, 1000);
+    const wide = await overpassWalkability(point, 1000);
     expect(wide.amenities.map(item => item.id)).toEqual(["node/1", "way/3", "relation/4"]);
     expect(wide.amenities[1].distance).toBeCloseTo(distance(point, data.elements[2].center!), 2);
     expect(wide.amenities.every(item => item.distance <= 1000)).toBe(true);
-    const narrow = await walkability(point, 500);
+    const narrow = await overpassWalkability(point, 500);
     expect(narrow.total).toBe(2);
   });
   it("distinguishes a valid empty search from unavailable data", async () => {
     fixture({ elements: [] });
-    expect(await walkability(point, 1000)).toMatchObject({ total: 0, score: 0 });
+    expect(await overpassWalkability(point, 1000)).toMatchObject({ total: 0, score: 0 });
   });
   it("rejects an incomplete response even when elements are present", async () => {
     fixture({ elements: [], remark: "runtime error: out of memory" });
-    await expect(walkability(point, 1000)).rejects.toMatchObject({ code: "unavailable" });
+    await expect(overpassWalkability(point, 1000)).rejects.toMatchObject({ code: "unavailable" });
   });
   it("honors Retry-After beyond the retry budget", async () => {
     const fetchMock = vi.fn().mockResolvedValue(respond({}, 429, { "Retry-After": "60" }));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(walkability(point, 1000)).rejects.toMatchObject({ code: "rate-limit", retryAfter: 60 });
+    await expect(overpassWalkability(point, 1000)).rejects.toMatchObject({ code: "rate-limit", retryAfter: 60 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it("retries once and preserves timeout as an error", async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockImplementation(async () => respond({ elements: [], remark: "Query timed out" }));
     vi.stubGlobal("fetch", fetchMock);
-    const assertion = expect(walkability(point, 1000)).rejects.toMatchObject({ code: "timeout" });
+    const assertion = expect(overpassWalkability(point, 1000)).rejects.toMatchObject({ code: "timeout" });
     await vi.advanceTimersByTimeAsync(1500);
     await assertion;
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -159,7 +160,7 @@ describe("Overpass", () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(new Response("<html>server error</html>"))
       .mockResolvedValueOnce(respond({ elements: [{ type: "node", id: 8, ...point, tags: { shop: "convenience" } }] }));
     vi.stubGlobal("fetch", fetchMock);
-    const assertion = expect(walkability(point, 500)).resolves.toMatchObject({ total: 1 });
+    const assertion = expect(overpassWalkability(point, 500)).resolves.toMatchObject({ total: 1 });
     await vi.advanceTimersByTimeAsync(1500);
     await assertion;
     expect(fetchMock.mock.calls[1][0]).toBe("https://overpass.kumi.systems/api/interpreter");
@@ -168,9 +169,83 @@ describe("Overpass", () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockResolvedValueOnce(respond({}, 503)).mockResolvedValueOnce(respond({ elements: [] }));
     vi.stubGlobal("fetch", fetchMock);
-    const assertion = expect(walkability(point, 500)).resolves.toMatchObject({ total: 0, score: 0 });
+    const assertion = expect(overpassWalkability(point, 500)).resolves.toMatchObject({ total: 0, score: 0 });
     await vi.advanceTimersByTimeAsync(1500);
     await assertion;
+  });
+});
+
+describe("Photon walkability", () => {
+  const poi = (id: number, lat: number, osm_key: string, osm_value: string, name: string) => ({
+    geometry: { type: "Point", coordinates: [point.lon, lat] },
+    properties: { osm_type: "N", osm_id: id, osm_key, osm_value, name },
+  });
+  const features = [
+    poi(1, 12.917, "shop", "supermarket", "Groceries"),
+    poi(2, 12.9171, "shop", "supermarket", "Groceries"),
+    poi(3, 12.9217, "highway", "bus_stop", "Bus stop"),
+    poi(4, 12.917, "amenity", "theatre", "Theatre"),
+  ];
+  const collection = (items: unknown[]) => ({ type: "FeatureCollection", features: items });
+
+  it("queries nearby indexed amenities, deduplicates and enforces the radius again locally", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => respond(collection(features)));
+    vi.stubGlobal("fetch", fetchMock);
+    const narrow = await photonWalkability(point, 500);
+    const wide = await photonWalkability(point, 1000);
+    expect(fetchMock.mock.calls[0][0].searchParams.get("radius")).toBe("0.5");
+    expect(fetchMock.mock.calls[0][0].searchParams.getAll("osm_tag")).toContain("highway:bus_stop");
+    expect(narrow).toMatchObject({ source: "photon", total: 1, radius: 500 });
+    expect(wide).toMatchObject({ source: "photon", total: 2, radius: 1000, capped: false });
+    expect(wide.amenities.map(item => item.category)).toEqual(["grocery", "transport"]);
+    expect(wide.amenities.every(item => item.distance <= wide.radius)).toBe(true);
+    expect(wide.score).toBeGreaterThan(narrow.score ?? 0);
+  });
+
+  it("labels capped results and leaves an empty sample unscored", async () => {
+    fixture(collection(Array.from({ length: 50 }, (_, i) => poi(i + 1, 12.917, "amenity", "school", `School ${i}`))));
+    await expect(photonWalkability(point, 1000)).resolves.toMatchObject({ capped: true, total: 50 });
+    fixture(collection([]));
+    await expect(photonWalkability(point, 1000)).resolves.toMatchObject({ total: 0, score: null, capped: false });
+  });
+
+  it("keeps failures separate from successful empty searches", async () => {
+    fixture(collection([{ geometry: { type: "Point", coordinates: [999, 999] }, properties: features[0].properties }]));
+    await expect(photonWalkability(point, 1000)).rejects.toMatchObject({ code: "malformed" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(respond({}, 429, { "Retry-After": "60" })));
+    await expect(photonWalkability(point, 1000)).rejects.toMatchObject({ code: "rate-limit", retryAfter: 60 });
+  });
+
+  it("retries a transient Photon error only once", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValueOnce(respond({}, 503))
+      .mockResolvedValueOnce(respond(collection(features)));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = expect(photonWalkability(point, 1000)).resolves.toMatchObject({ total: 2 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await result;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to Photon when the configured Overpass instance is unavailable", async () => {
+    vi.stubEnv("ENVORA_WALKABILITY_PROVIDER", "overpass");
+    const fetchMock = vi.fn().mockResolvedValueOnce(respond({}, 429, { "Retry-After": "15" }))
+      .mockResolvedValueOnce(respond(collection(features)));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(walkability(point, 1000)).resolves.toMatchObject({ source: "photon", total: 2 });
+    expect(fetchMock.mock.calls[1][0].hostname).toBe("photon.komoot.io");
+  });
+
+  it("serves Photon on the normal walkability route without contacting the failing instance", async () => {
+    vi.stubEnv("ENVORA_WALKABILITY_PROVIDER", "photon");
+    const fetchMock = vi.fn().mockResolvedValue(respond(collection(features)));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await GET(new Request("http://localhost/api/walkability?lat=12.9165&lon=79.1325&radius=1000"), {
+      params: Promise.resolve({ provider: "walkability" }),
+    });
+    expect(await result.json()).toMatchObject({ status: "ok", data: { source: "photon", total: 2 } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0].hostname).toBe("photon.komoot.io");
   });
 });
 
@@ -247,6 +322,7 @@ describe("HTTP integration", () => {
     expect((await GET(new Request("http://localhost/api/walkability?lat=0&lon=0&radius=8000"), context)).status).toBe(400);
   });
   it("preserves partial analysis when upstream requests fail", async () => {
+    vi.stubEnv("ENVORA_WALKABILITY_PROVIDER", "overpass");
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: URL | string) => {
       const name = String(url);
       if (name.includes("air-quality")) return respond({ current: { time: "2026-12-15T10:00", us_aqi: 20 } });

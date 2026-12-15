@@ -30,6 +30,7 @@ export function Compare() {
   const display = (text: string, read: (result: typeof a, index: number) => string) =>
     <tr key={text}><th scope="row">{text}</th>{results.map((result, index) => <td key={index}>{selected[index] ? read(result, index) : "Select a location"}</td>)}</tr>;
   const unavailable = Object.values(a.data).some(item => item?.status === "error") || Object.values(b.data).some(item => item?.status === "error");
+  const usesSample = results.some(({ data }) => data.walk?.status === "ok" && data.walk.data.source === "photon");
   const differences = first && second && indices.every(item => item.originalCoverage === 100) ?
     Math.abs(indices[0].score! - indices[1].score!) : null;
   return <>
@@ -48,6 +49,7 @@ export function Compare() {
       </section>;
     })}</div>
     {unavailable && <div className="inline-alert" role="status">Some providers are unavailable. <Button onClick={() => { if (first) a.retry(); if (second) b.retry(); }}>Retry comparison</Button></div>}
+    {first && second && usesSample && <p className="footnote">Photon counts reflect indexed matches. Walkability comparisons depend on local index coverage.</p>}
     {first && second && <p className="inline-alert" role="status">{differences === null ?
       "Coverage is incomplete or data is loading. Compare individual indicators with care." :
       differences === 0 ? "The complete indices have the same score." : `The complete indices differ by ${differences} points.`}</p>}
@@ -59,7 +61,7 @@ export function Compare() {
           {display("Current US AQI", ({ data }) => data.air?.status === "ok" ? format(data.air.data.aqi) : "—")}
           {display("PM2.5 (µg/m³)", ({ data }) => data.air?.status === "ok" ? format(data.air.data.current?.pm2_5, 1) : "—")}
           {display("Walkability", ({ scores }) => format(scores.walk))}
-          {display("Nearby amenities", ({ data }) => data.walk?.status === "ok" ? format(data.walk.data.total) : "—")}
+          {display("Nearby amenities", ({ data }) => data.walk?.status === "ok" ? `${format(data.walk.data.total)}${data.walk.data.source === "photon" ? " · Photon sample" : ""}` : "—")}
           {display("Earthquake activity score", ({ scores }) => format(scores.quake))}
           {display("Recorded earthquakes", ({ data }) => data.quake?.status === "ok" ? format(data.quake.data.count) : "—")}
           {display("River discharge indicator", ({ data }) => data.flood?.status === "ok" ? data.flood.data.classification ?? "Unavailable" : "—")}

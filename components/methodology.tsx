@@ -3,6 +3,7 @@ import { PageHeading } from "./library";
 const sources = [
   ["OpenCage", "https://opencagedata.com/api", "Worldwide address results for submitted searches. Coverage and precision vary by local source. Each candidate includes returned coordinates and a formatted address."],
   ["Open-Meteo Air Quality · CAMS", "https://open-meteo.com/en/docs/air-quality-api", "Hourly modeled air quality and US AQI. Global model resolution is roughly 45 km and European coverage is roughly 11 km. Forecast and recent model hours are labeled separately."],
+  ["OpenStreetMap · Photon", "https://github.com/komoot/photon", "Default nearby-amenity source. Photon indexes a subset of OpenStreetMap and returns up to 50 matches per search. Amenities that are absent from the result may still exist."],
   ["OpenStreetMap · Overpass", "https://wiki.openstreetmap.org/wiki/Overpass_API", "Community-mapped features. Successful empty results describe matching mapped records only. The estimate omits sidewalks, crossings, routing, road safety and opening hours."],
   ["USGS Earthquake Catalog", "https://earthquake.usgs.gov/fdsnws/event/1/", "Worldwide catalog queried for M4+ earthquakes within 200 km and the preceding ten years. Detection and catalog completeness vary across regions and time."],
   ["Open-Meteo Flood · GloFAS", "https://open-meteo.com/en/docs/flood-api", "Daily modeled river discharge from a roughly 5 km grid. The selected model cell can represent a different river from the nearest stream."],
@@ -23,7 +24,7 @@ export function Methodology() {
       </section>
       <section className="panel method-card"><h2>Walkability · 30%</h2>
         <p>Groceries and transit carry 20 points each, healthcare and education 15 each, and dining, recreation and essentials 10 each. Distances use Haversine straight-line calculation. Node coordinates and way/relation centers are filtered to the radius.</p>
-        <p>Within each category, the closest amenity supplies 75% of the category’s weight and the top four supply 25%, averaging their distance factors over four slots. Each factor is exp(−distance in meters / 650). Matching names within 30 m in a category are consolidated.</p>
+        <p>Photon’s score uses the indexed results. An empty Photon result leaves walkability unavailable. An optional Overpass lookup can use a broader set of mapped records. Within each category, the closest amenity supplies 75% of the category’s weight and the top four supply 25%, averaging their distance factors over four slots. Each factor is exp(−distance in meters / 650). Matching names within 30 m in a category are consolidated.</p>
       </section>
       <section className="panel method-card"><h2>Earthquake activity · 20%</h2>
         <p>Each event adds min(25, 2^(magnitude − 4)) × exp(−distance in km / 80) to activity. The favorable score is 100 × exp(−activity / 24). A zero-record query only describes the catalog and filters used. Historical activity cannot predict future earthquakes.</p>

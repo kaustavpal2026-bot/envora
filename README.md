@@ -80,7 +80,7 @@ The dashboard requests providers independently to render results as they arrive.
 | `/api/geocode?q=…` | [OpenCage Geocoding](https://opencagedata.com/api) handles submitted searches when configured, with logging disabled by request. Photon handles searches without a key and can recover an unavailable or empty OpenCage response. OpenCage trial limits are one request per second and 2,500/day. | 24 hours for OpenCage, 6 hours for Photon |
 | `/api/suggest?q=…` | [Photon](https://github.com/komoot/photon), six OpenStreetMap suggestions after three characters and a 650 ms pause. The public Photon service is intended for modest usage. | 6 hours |
 | `/api/air-quality` | [Open-Meteo Air Quality / CAMS](https://open-meteo.com/en/docs/air-quality-api), current values, 24 recent modeled hours and 48 forecast hours, UTC. | 15 minutes |
-| `/api/walkability` | [Overpass QL](https://dev.overpass-api.de/overpass-doc/en/) on [Private.coffee](https://overpass.private.coffee/), with explicit node, way and relation tags. The [FOSSGIS endpoint](https://wiki.openstreetmap.org/wiki/Overpass_API) is selectable for eligible one-off QA. | 6 hours |
+| `/api/walkability` | [Photon reverse lookup](https://github.com/komoot/photon/blob/master/docs/api-v1.md#reverse) with radius and amenity tags is the default. [Overpass](https://overpass.private.coffee/) can be preferred for explicit node, way and relation queries, with Photon available on an Overpass failure. | 6 hours |
 | `/api/earthquake` | [USGS FDSN Catalog](https://earthquake.usgs.gov/fdsnws/event/1/), M4+ within 200 km for the prior ten years. Up to four 5,000-record pages. Maps show up to 300 nearest catalog events. | 1 hour |
 | `/api/flood` | [Open-Meteo Flood / GloFAS](https://open-meteo.com/en/docs/flood-api), seven recent days, eight days beginning today, and the fixed 2012–2021 historical baseline, UTC. | 1 hour |
 | Browser basemap | [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) with a dark style and standard layer, or [CARTO dark tiles](https://www.carto.com/basemaps/apikey/) with a browser key. Attribution remains visible. | Provider headers |
@@ -104,7 +104,7 @@ Envora Index = 0.30 × air + 0.30 × walkability + 0.20 × earthquake + 0.20 × 
 
 ## Limitations
 
-Air values are grid-level estimates. OpenStreetMap coverage varies, and amenity distances are straight-line estimates. The walkability pillar omits sidewalks, route conditions, street crossings and opening hours. Historical earthquake activity cannot predict future events. The discharge indicator covers modeled river flow. Local drainage, flash flooding, coastal inundation, building elevation and vulnerability require separate assessment. Consult local authorities and qualified assessments for property-specific information.
+Air values are grid-level estimates. OpenStreetMap coverage varies, and amenity distances are straight-line estimates. Photon samples up to 50 indexed places, so its counts and scores can differ from Overpass. An empty Photon sample leaves the score unavailable. The card identifies the provider used. The walkability pillar omits sidewalks, route conditions, street crossings and opening hours. Historical earthquake activity cannot predict future events. The discharge indicator covers modeled river flow. Local drainage, flash flooding, coastal inundation, building elevation and vulnerability require separate assessment. Consult local authorities and qualified assessments for property-specific information.
 
 ## Run locally
 
@@ -123,6 +123,7 @@ Open [http://localhost:3000](http://localhost:3000). Search and autocomplete wor
 | `OPENCAGE_API_KEY` | Optional server-only key for submitted address and landmark searches through OpenCage. |
 | `NEXT_PUBLIC_CARTO_BASEMAP_KEY` | Optional browser key for native CARTO dark tiles. Restrict it to your deployment domains. The fallback uses standard OSM tiles styled dark. |
 | `ENVORA_CONTACT_URL` | Optional public project homepage or contact page for the Overpass User-Agent. Vercel’s production hostname is used when available. |
+| `ENVORA_WALKABILITY_PROVIDER` | Defaults to `photon`. Set to `overpass` to prefer the broader Overpass query and fall back to Photon if the service fails or its snapshot is older than seven days. |
 | `ENVORA_OVERPASS_INSTANCE` | Optional allowlisted selector. Default `private-coffee`; select `fossgis` for eligible one-off OSM QA queries. |
 
 Firebase is optional and was omitted. Bookmarks and preferences remain in the current browser.
@@ -143,9 +144,9 @@ Vitest uses deterministic provider fixtures for unit and integration tests. Play
 
 ### Local verification
 
-The production build, ESLint and strict TypeScript checks passed. Vitest passed 54 unit and integration tests, and Playwright passed 8 browser tests. Live geocoding verified Vellore autocomplete in the dashboard and full searches for 10 Downing Street, Brandenburg Gate and New Delhi postcode 110001. The deployment-preparation smoke run recorded 12 passed, 1 failed and 1 skipped. Live requests returned air quality for all eight test locations plus earthquake and flood results for Vellore. A repeated Vellore air request reused the original fetch timestamp in 17 ms. The map loaded live OpenStreetMap tiles.
+The production build, ESLint and strict TypeScript checks passed. Vitest passed 60 unit and integration tests, and Playwright passed 8 browser tests. Live geocoding verified Vellore autocomplete in the dashboard and full searches for 10 Downing Street, Brandenburg Gate and New Delhi postcode 110001. The deployment-preparation smoke run recorded 12 passed, 1 failed and 1 skipped. Live requests returned air quality for all eight test locations plus earthquake and flood results for Vellore. A repeated Vellore air request reused the original fetch timestamp in 17 ms. The map loaded live OpenStreetMap tiles.
 
-In the original deployment-preparation run, OpenCage was skipped because a key was unavailable. The public Overpass instance returned a backend error and the application correctly withheld the walkability score. The dashboard screenshot shows an actual partial-data report from that run.
+In the original deployment-preparation run, OpenCage was skipped because a key was unavailable. The public Overpass instance returned a backend error during that run. The dashboard screenshot shows the partial-data report captured then. Walkability now defaults to Photon, which returns a labeled sample. Live checks verified Vellore at three radii, Chennai and London, and confirmed radius changes and amenity markers in the browser.
 
 ## Deploy to Vercel
 
@@ -163,7 +164,7 @@ In the original deployment-preparation run, OpenCage was skipped because a key w
 | Enter an address or location | Landing and workspace search, disambiguation and coordinate fallback. |
 | Convert address to latitude and longitude | Validated Photon search and autocomplete with OpenCage support for submitted queries. |
 | Fetch and display AQI and PM2.5 | Open-Meteo air card with current model timestamp, units and hourly plots. |
-| Fetch nearby amenities and estimate walkability | Tagged Overpass QL, deduplication, distance decay and radius-aware map markers. |
+| Fetch nearby amenities and estimate walkability | Radius-filtered Photon POIs or tagged Overpass results, with deduplication, distance decay and radius-aware map markers. |
 | Fetch earthquake and flood indicators | USGS catalog analysis and GloFAS discharge with seasonal baseline. |
 | Overall location score | Four-component Envora Index with renormalized provisional coverage and documented formulas. |
 | Clean, separated environmental, walkability and risk sections | Dashboard cards and working Air Quality, Walkability and Risk Analysis sections. |

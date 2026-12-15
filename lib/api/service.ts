@@ -41,7 +41,6 @@ export async function cached<T>(key: string, lifetime: number, force: boolean, p
       const until = cooldown.get(provider) ?? 0;
       if (until > Date.now()) throw new ProviderError("rate-limit", "The provider is rate limited. Try again shortly.", Math.ceil((until - Date.now()) / 1000));
       if (provider === "geocode") limited("opencage", 1, 1000);
-      if (provider === "photon") limited("photon-upstream", 45);
       const fresh = async () => ({ data: await load(), timestamp: Date.now() });
       let snapshot = shared ? await shared(force) : await fresh();
       if (provider !== "geocode" && Date.now() - snapshot.timestamp > staleLimits[provider] * 1000)

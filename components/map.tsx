@@ -5,7 +5,7 @@ import { divIcon } from "leaflet";
 import { Maximize, Minimize } from "lucide-react";
 import { categoryNames, type Category } from "@/lib/scoring";
 import type { Location, Radius } from "@/lib/location";
-import type { Amenity } from "@/lib/api/overpass";
+import type { Amenity } from "@/lib/api/amenities";
 import type { earthquakes } from "@/lib/api/earthquake";
 import { Button, format } from "./ui";
 

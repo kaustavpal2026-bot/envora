@@ -15,7 +15,7 @@ import { Button, format, pillarIcons, utc } from "./ui";
 const Map = dynamic(() => import("./map"), { ssr: false, loading: () => <div className="map-frame skeleton" role="status">Loading map…</div> });
 const Chart = dynamic(() => import("./charts"), { loading: () => <div className="chart skeleton" aria-label="Loading chart"/> });
 const colors = { air: "#34d399", walk: "#60a5fa", quake: "#fbbf24", flood: "#a78bfa" };
-const source = { air: "Open-Meteo · CAMS", walk: "OpenStreetMap · Overpass", quake: "USGS Earthquake Catalog", flood: "Open-Meteo · GloFAS" };
+const source = { air: "Open-Meteo · CAMS", quake: "USGS Earthquake Catalog", flood: "Open-Meteo · GloFAS" };
 
 function Panel({ title, icon, aside, children, className = "" }: { title: string; icon: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={`panel analytics-panel ${className}`} aria-label={title}>
@@ -56,6 +56,7 @@ export function Dashboard({ view }: { view: "dashboard" | "explore" | "air-quali
   const busy = pillarKeys.some(key => !data[key]);
   const air = data.air?.status === "ok" ? data.air.data : null;
   const walk = data.walk?.status === "ok" ? data.walk.data : null;
+  const walkSample = walk?.source === "photon";
   const quake = data.quake?.status === "ok" ? data.quake.data : null;
   const flood = data.flood?.status === "ok" ? data.flood.data : null;
   const noun = view === "dashboard" ? "Location overview" : view === "explore" ? "Explore the area" :
@@ -125,7 +126,7 @@ export function Dashboard({ view }: { view: "dashboard" | "explore" | "air-quali
       {hasMap && <Panel title="Location Intelligence Map" icon={<MapPin size={18}/>} aside={radiusInput} className={view === "dashboard" ? "map-panel" : "map-panel wide"}>
         <Map key={locationId(location)} location={location} radius={radius} amenities={walk?.amenities ?? []} events={quake?.events ?? []}/>
         <div className="map-meta"><span><i className="status-dot"/> Selected location</span><span>Radius {radius.toLocaleString()} m</span>
-          <span>{walk ? `${format(walk.total)} mapped ${walk.total === 1 ? "amenity" : "amenities"}` : "Amenity overlay awaiting data"}</span></div>
+          <span>{walk ? `${format(walk.total)} ${walkSample ? "indexed" : "mapped"} ${walk.total === 1 ? "amenity" : "amenities"}` : data.walk?.status === "error" ? "Amenity overlay unavailable" : "Amenity overlay awaiting data"}</span></div>
       </Panel>}
 
       {(view === "dashboard" || view === "air-quality") && <Panel title="Air Quality" icon={<WindIcon/>} aside={<span className="chip">US AQI</span>}>
@@ -143,10 +144,13 @@ export function Dashboard({ view }: { view: "dashboard" | "explore" | "air-quali
 
       {(view === "dashboard" || view === "walkability" || view === "explore") && <Panel title="Walkability" icon={<WalkIcon/>} aside={view === "dashboard" ? <span className="chip">{radius} m</span> : undefined}>
         <ProviderState result={data.walk} retry={() => retry("walk")}>{value => <>
-          <div className="metric-row"><Metric value={value.score} unit="/ 100" label="Amenity-based estimate"/>
-            <Metric value={format(value.total)} label="Unique amenities"/></div>
-          <p className="condition">{classify(value.score)} · {value.total ? "Mapped amenities" : "No matching amenities mapped"}</p>
-          <p className="footnote">{source.walk} · Straight-line distances. Map coverage and pedestrian conditions vary.</p>
+          <div className="metric-row"><Metric value={format(value.score)} unit={value.score === null ? undefined : "/ 100"} label={value.source === "photon" ? "Score from indexed amenities" : "Amenity-based estimate"}/>
+            <Metric value={format(value.total)} label={value.source === "photon" ? "Indexed matches" : "Unique amenities"}/></div>
+          <p className="condition">{value.score === null ? "Walkability unavailable · No indexed amenities found" :
+            `${classify(value.score)} · ${value.source === "photon" ? "Limited coverage" : value.total ? "Mapped amenities" : "No matching amenities mapped"}`}</p>
+          <p className="footnote">OpenStreetMap · {value.source === "photon" ? "Photon" : "Overpass"} · Straight-line distances.</p>
+          {value.source === "photon" ? <p className="footnote">{value.capped ? "The 50-result limit was reached. " : ""}Photon returns a sample of indexed places. Other amenities may exist within the radius.</p> :
+            <p className="footnote">Map coverage and pedestrian conditions vary.</p>}
           {value.osmTime && <p className="footnote">OSM snapshot {utc(value.osmTime)}</p>}
           {view === "dashboard" && value.total > 0 && <details className="pollutant-details"><summary>Categories and nearest amenities</summary>
             <ul className="amenity-summary">{value.summary.map(row => <li key={row.category}>{categoryNames[row.category]} · {row.count}
@@ -185,7 +189,7 @@ export function Dashboard({ view }: { view: "dashboard" | "explore" | "air-quali
         <Panel title="PM2.5 Trend" icon={<WindIcon/>} className="chart-panel"><Chart pending={!data.air} title="Recent model (µg/m³)" second="Forecast (µg/m³)" rows={airTrend("pm25")}/></Panel>
       </>}
       {(view === "dashboard" || view === "walkability" || view === "explore") && <Panel title="Amenities by Category" icon={<WalkIcon/>} className="chart-panel">
-        <Chart pending={!data.walk} type="bar" title="Mapped amenities" rows={walk?.summary.map(row => ({ label: categoryNames[row.category], value: row.count })) ?? []}/>
+        <Chart pending={!data.walk} type="bar" title={walkSample ? "Indexed matches" : "Mapped amenities"} rows={walk?.summary.map(row => ({ label: categoryNames[row.category], value: row.count })) ?? []}/>
       </Panel>}
       {(view === "dashboard" || view === "risk") && <>
         <Panel title="River Discharge Trend" icon={<FloodIcon/>} className="chart-panel"><Chart pending={!data.flood} title="Recent model (m³/s)" second="Forecast (m³/s)" rows={floodTrend}/></Panel>
@@ -199,7 +203,7 @@ export function Dashboard({ view }: { view: "dashboard" | "explore" | "air-quali
         <Panel title="Location Insights" icon={<Sparkles size={18}/>} className="chart-panel">
           <ul className="insights">
             {air?.classification && <li><Check size={15}/> Modeled air quality is {air.classification} on the US AQI scale.</li>}
-            {walk && <li><Check size={15}/> OpenStreetMap shows {walk.total.toLocaleString()} matching amenities within {radius.toLocaleString()} m.</li>}
+            {walk && <li><Check size={15}/> {walkSample ? "Photon found" : "OpenStreetMap shows"} {walk.total.toLocaleString()} matching amenities within {radius.toLocaleString()} m.</li>}
             {walk?.summary[0].nearest != null && <li><Check size={15}/> The closest mapped grocery is {format(walk.summary[0].nearest)} m away in a straight line.</li>}
             {quake && <li><Check size={15}/> USGS recorded {quake.count.toLocaleString()} matching events in this query.</li>}
             {flood?.classification && <li><Check size={15}/> Modeled river discharge is {flood.classification.toLowerCase()} relative to the seasonal baseline.</li>}

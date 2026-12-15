@@ -1,5 +1,5 @@
 import type { airQuality } from "./air-quality";
-import type { walkability } from "./overpass";
+import type { walkability } from "./walkability";
 import type { earthquakes } from "./earthquake";
 import type { flood } from "./flood";
 import type { Failure } from "./request";

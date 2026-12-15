@@ -49,7 +49,7 @@ async function probe([name, lat, lon], provider) {
     throw Error("An amenity is outside the selected radius.");
   if (provider === "flood" && data.discharge === null) throw Error("The provider supplied no modeled discharge for today.");
   const summary = provider === "air-quality" ? `AQI ${data.aqi}, PM2.5 ${data.current.pm2_5}` :
-    provider === "walkability" ? `${data.total} matching amenities inside 1000 m` :
+    provider === "walkability" ? `${data.total} matching amenities inside 1000 m via ${data.source}${data.capped ? " (sample limit reached)" : ""}` :
     provider === "earthquake" ? `${data.count} recorded earthquakes` :
     `discharge ${data.discharge} m³/s, ${data.rank === null ? "baseline unavailable" : "seasonal baseline available"}`;
   report(`${name} / ${provider}`, "PASS", summary);

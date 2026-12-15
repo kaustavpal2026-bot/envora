@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { airQuality } from "@/lib/api/air-quality";
-import { walkability } from "@/lib/api/overpass";
+import { walkability, walkabilityProvider } from "@/lib/api/walkability";
 import { earthquakes } from "@/lib/api/earthquake";
 import { flood, type BaselineLoader } from "@/lib/api/flood";
 import { geocode } from "@/lib/api/geocoding";
@@ -61,7 +61,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ prov
     const modules = { air: () => airQuality(position.data), walk: () => walkability(position.data, radius),
       quake: () => earthquakes(position.data), flood: () => flood(position.data, new Date(), baseline) };
     const load = (pillar: Pillar) => {
-      const cacheKey = `${pillar}:${coordKey}:${pillar === "walk" ? radius : ""}`;
+      const cacheKey = `${pillar}:${coordKey}:${pillar === "walk" ? `${walkabilityProvider()}:${radius}` : ""}`;
       const cachedLoad = () => modules[pillar]();
       // The baseline has its own cache and must stay reusable when today's discharge is refreshed.
       const persistent = pillar === "flood" ? undefined : sharedCache<{ score: number | null }>(cacheKey, ttl[pillar], cachedLoad);

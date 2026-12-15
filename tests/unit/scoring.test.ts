@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { coordinates, distance, readCoordinates } from "../../lib/location";
 import { airScore, aqiClass, classify, defaults, earthquakeScore, floodClass, floodScore, normalize, overall, percentile, walkScore } from "../../lib/scoring";
-import { classifyAmenity, deduplicate, type Amenity } from "../../lib/api/overpass";
+import { classifyAmenity, deduplicate, type Amenity } from "../../lib/api/amenities";
 
 describe("Geospatial calculations", () => {
   it("validates coordinates, including zero and geographic boundaries", () => {

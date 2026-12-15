@@ -27,7 +27,7 @@ async function fixtures(page: Page, failWalk = false) {
           return route.fulfill({ status: 504, json: { status: "error", code: "timeout", message: "Overpass timed out." } });
         }
         const radius = Number(url.searchParams.get("radius"));
-        return route.fulfill({ json: ok({ radius, score: radius === 1500 ? 75 : 68, total: radius === 1500 ? 2 : 1,
+        return route.fulfill({ json: ok({ radius, source: "photon", capped: false, score: radius === 1500 ? 75 : 68, total: radius === 1500 ? 2 : 1,
           summary: [{ category: "grocery", count: 1, nearest: 100 }], osmTime: null, amenities: [
             { id: "node/1", name: "Test Market", category: "grocery", kind: "supermarket", lat: lat + 0.0019, lon, distance: 211 },
             ...(radius === 1500 ? [{ id: "node/2", name: "Test Clinic", category: "health", kind: "clinic", lat: lat + 0.009, lon, distance: 1001 }] : []),
@@ -57,9 +57,9 @@ test("searches on submit, selects a match and renders all four providers", async
   await page.getByRole("option", { name: /Vellore, Tamil Nadu/ }).click();
   await expect(page.getByRole("heading", { name: "Vellore", exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "Envora Index 74 out of 100" })).toBeVisible();
-  await expect(page.getByText("21.4", { exact: true })).toBeVisible();
-  await expect(page.getByText("4.8", { exact: true })).toBeVisible();
-  await expect(page.getByText("13.2", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Air Quality", exact: true }).getByText("21.4", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Earthquake Activity", exact: true }).getByText("4.8", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Flood Indicator", exact: true }).getByText("13.2", { exact: true })).toBeVisible();
   await expect(page.getByText("100%", { exact: true })).toBeVisible();
 });
 
@@ -98,7 +98,8 @@ test("changes radius and interacts with real Leaflet controls and amenity popups
   await expect(map.locator(".leaflet-container")).toBeVisible();
   await expect(map.getByRole("link", { name: "OpenStreetMap contributors" })).toBeVisible();
   await page.getByLabel("Amenity search radius").selectOption("1500");
-  await expect(page.getByText("2 mapped amenities")).toBeVisible();
+  await expect(page.getByText("2 indexed amenities")).toBeVisible();
+  await expect(page.getByText("OpenStreetMap · Photon · Straight-line distances.")).toBeVisible();
   expect(calls.some(call => call.pathname.endsWith("walkability") && call.searchParams.get("radius") === "1500")).toBe(true);
   await map.getByRole("button", { name: "Zoom in" }).click();
   await map.getByRole("button", { name: "Test Market" }).click();
@@ -116,7 +117,7 @@ test("keeps successful data visible during a partial failure and retries", async
   await expect(page.getByText("Provisional Envora Index", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Air Quality", exact: true }).getByText("81", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(page.getByText("1 mapped amenity")).toBeVisible();
+  await expect(page.getByText("1 indexed amenity")).toBeVisible();
   await page.getByRole("button", { name: "Refresh data" }).click();
   await expect.poll(() => calls.filter(call => call.searchParams.get("refresh") === "1").length).toBeGreaterThanOrEqual(5);
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { coordinates, locationSchema, type Location } from "../location";
 import { endpoint, jsonRequest, malformed } from "./request";
+import { limited } from "./service";
 
 const field = z.string().trim().nullish();
 const properties = z.object({
@@ -14,7 +15,7 @@ const feature = z.object({
   }),
   properties,
 });
-const collection = z.object({ type: z.literal("FeatureCollection"), features: z.array(z.unknown()) });
+export const photonCollection = z.object({ type: z.literal("FeatureCollection"), features: z.array(z.unknown()) });
 
 function unique(values: (string | null | undefined)[]) {
   const seen = new Set<string>();
@@ -27,8 +28,9 @@ function unique(values: (string | null | undefined)[]) {
 }
 
 export async function photon(query: string): Promise<Location[]> {
+  limited("photon-upstream", 45);
   const url = endpoint("https://photon.komoot.io/api/", { q: query, limit: 6, lang: "en" });
-  const raw = collection.safeParse(await jsonRequest(url, {}, 7000));
+  const raw = photonCollection.safeParse(await jsonRequest(url, {}, 7000));
   if (!raw.success) throw malformed();
   const locations: Location[] = [];
   for (const item of raw.data.features) {
