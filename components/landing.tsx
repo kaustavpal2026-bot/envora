@@ -3,13 +3,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowRight, ChevronRight, CircleHelp, Crosshair, Layers3, MapPin, Orbit, Radar } from "lucide-react";
 import { useHistory, remember } from "@/lib/client";
-import { locationUrl, vellore } from "@/lib/location";
+import { locationUrl, vellore, type Location } from "@/lib/location";
 import { pillarKeys, pillars } from "@/lib/scoring";
 import { LocationSearch } from "./search";
 import { Brand, pillarIcons } from "./ui";
 
 const summaries = { air: "Modeled US AQI, fine particles and hourly outlooks.", walk: "Nearby groceries, transit, healthcare and essential services.",
   quake: "Ten years of recorded activity around your location.", flood: "Seasonal context for daily modeled river conditions." };
+
+const quickLocations: Location[] = [
+  vellore,
+  { name: "Bengaluru", address: "Bengaluru, Karnataka, India", region: "Bengaluru · Karnataka · India", lat: 12.9716, lon: 77.5946 },
+  { name: "Delhi", address: "New Delhi, Delhi, India", region: "Delhi · India", lat: 28.6139, lon: 77.209 },
+];
 
 export function Landing() {
   const router = useRouter();
@@ -25,7 +31,11 @@ export function Landing() {
           <h1>Discover what lies<br className="hero-break"/> <em>beyond the address.</em></h1>
           <p className="hero-copy">Explore the air, nearby essentials and natural hazard indicators around any location before deciding where to live.</p>
           <LocationSearch onSelect={location => { setHistory(remember(location)); router.push(locationUrl(location)); }}/>
-          <Link className="sample-link" href={locationUrl(vellore)}><MapPin size={15}/> Explore Vellore, India <ChevronRight size={14}/></Link>
+          <nav className="quick-locations" aria-label="Quick locations">
+            {quickLocations.map(location => <Link key={location.name} className="sample-link" href={locationUrl(location)}>
+              <MapPin size={15}/> Explore {location.name}, India <ChevronRight size={14}/>
+            </Link>)}
+          </nav>
         </div>
         <a className="hero-down" href="#pillars" aria-label="Explore the scoring pillars"><ArrowDown size={19}/></a>
       </section>

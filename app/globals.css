@@ -70,7 +70,8 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .hero h1 em { font-style: normal; color: var(--mint); }
 .hero-copy { max-width: 530px; margin: 24px auto 29px; font-size: clamp(15px, 1.6vw, 19px); color: #b7cbc2; line-height: 1.55; }
 .hero .location-search { max-width: 620px; margin-inline: auto; text-align: left; }
-.sample-link { display: inline-flex; align-items: center; gap: 7px; margin-top: 18px; color: #b2d9c8; font-size: 13px; }
+.quick-locations { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin-top: 12px; }
+.sample-link { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; color: #b2d9c8; font-size: 13px; }
 .sample-link:hover { color: var(--mint); }
 .hero-down { position: absolute; bottom: 21px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #315646; color: var(--mint); }
 .landing-section { max-width: 1310px; margin: auto; padding: 62px clamp(18px, 5vw, 64px); scroll-margin-top: 14px; }
